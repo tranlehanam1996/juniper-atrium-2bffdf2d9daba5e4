@@ -217,6 +217,7 @@ function parseCsv(text: string): string[][] {
     }
     if (char === " " || char === "\t") {
       field += char;
+      atFieldStart = false;
       i += 1;
       continue;
     }

@@ -68,4 +68,14 @@ describe('CSV import', () => {
     expect(records).toHaveLength(1);
     expect(records[0].pinned).toBeUndefined();
   });
+
+  it('treats quotes after leading whitespace as literal characters', () => {
+    const csv = [
+      'id,title,category,dueDate,effort,impact,status,notes,recurrence,pinned',
+      'one, "Example",Health,2026-08-20,30,3,planned,,none,',
+    ].join('\n');
+    const records = importCsv(csv, theme);
+    expect(records).toHaveLength(1);
+    expect(records[0].title).toBe('"Example"');
+  });
 });
