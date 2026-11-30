@@ -31,6 +31,23 @@ function isTimestamp(value: string): boolean {
   );
 }
 
+function cloneLifeRecord(record: LifeRecord): LifeRecord {
+  return {
+    id: record.id.trim(),
+    title: record.title,
+    category: record.category,
+    dueDate: record.dueDate,
+    effort: record.effort,
+    impact: record.impact,
+    status: record.status,
+    notes: record.notes,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    pinned: record.pinned,
+    recurrence: record.recurrence,
+  };
+}
+
 export function isLifeRecord(value: unknown): value is LifeRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const source = value as Record<string, unknown>;
@@ -90,12 +107,12 @@ export class RecordStore {
     const safeInitial = Array.isArray(initial) ? initial : [];
     const normalizedInitial = safeInitial
       .filter(isLifeRecord)
-      .map((record) => ({ ...record, id: record.id.trim() }))
+      .map(cloneLifeRecord)
       .filter((record, index, records) => records.findIndex((candidate) => candidate.id === record.id) === index);
     this.records = this.read(normalizedInitial);
   }
 
-  all(): readonly LifeRecord[] { return this.records.map((item) => ({ ...item })); }
+  all(): readonly LifeRecord[] { return this.records.map((item) => cloneLifeRecord(item)); }
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -109,8 +126,8 @@ export class RecordStore {
 
   upsert(record: LifeRecord): void {
     if (!record || typeof record !== "object" || Array.isArray(record)) return;
-    const normalized = { ...record, id: typeof record.id === "string" ? record.id.trim() : record.id };
-    if (!isLifeRecord(normalized)) return;
+    if (!isLifeRecord(record)) return;
+    const normalized = cloneLifeRecord(record);
     const at = this.records.findIndex((item) => item.id === normalized.id);
     if (at >= 0) {
       this.records[at] = normalized;
@@ -131,13 +148,13 @@ export class RecordStore {
 
   replace(records: readonly LifeRecord[]): void {
     if (!Array.isArray(records)) return;
-    const safeRecords = records;
-    const normalized = safeRecords
+    const normalized = records
       .filter(isLifeRecord)
-      .map((item) => ({ ...item, id: item.id.trim() }));
-    this.records = normalized.filter((record, index, records) =>
-      records.findIndex((candidate) => candidate.id === record.id) === index
-    );
+      .map(cloneLifeRecord)
+      .filter((record, index, records) =>
+        records.findIndex((candidate) => candidate.id === record.id) === index
+      );
+    this.records = normalized;
     this.commit();
   }
 
@@ -145,18 +162,12 @@ export class RecordStore {
     const safeFallback = Array.isArray(fallback) ? fallback : [];
     const normalizedFallback = safeFallback
       .filter(isLifeRecord)
-      .map((record) => ({
-        ...record,
-        id: typeof record?.id === "string" ? record.id.trim() : record?.id,
-      }))
+      .map(cloneLifeRecord)
       .filter((record, index, records) => {
-        const id = typeof record?.id === "string" ? record.id.trim() : null;
-        if (id === null || id === "") return false;
+        const id = record.id;
+        if (id === "") return false;
         return (
-          records.findIndex((candidate) => {
-            const candidateId = typeof candidate?.id === "string" ? candidate.id.trim() : null;
-            return candidateId === id;
-          }) === index
+          records.findIndex((candidate) => candidate.id === id) === index
         );
       });
 
@@ -200,12 +211,13 @@ export class RecordStore {
       return normalizedFallback;
     }
     const storedRecords = envelope.records as LifeRecord[];
-    const trimmedIds = storedRecords.map((record) => record.id.trim());
+    const cleanedRecords = storedRecords.map(cloneLifeRecord);
+    const cleanedIds = cleanedRecords.map((record) => record.id);
     if (
-      trimmedIds.every((id) => id !== "" && id.length <= MAX_ID_LENGTH) &&
-      new Set(trimmedIds).size === trimmedIds.length
+      cleanedIds.every((id) => id !== "" && id.length <= MAX_ID_LENGTH) &&
+      new Set(cleanedIds).size === cleanedIds.length
     ) {
-      return storedRecords.map((record, index) => ({ ...record, id: trimmedIds[index] }));
+      return cleanedRecords;
     }
     try {
       localStorage.removeItem(this.key);
