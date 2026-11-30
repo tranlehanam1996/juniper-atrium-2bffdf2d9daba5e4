@@ -31,7 +31,7 @@ function isTimestamp(value: string): boolean {
   );
 }
 
-function isLifeRecord(value: unknown): value is LifeRecord {
+export function isLifeRecord(value: unknown): value is LifeRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const source = value as Record<string, unknown>;
   const record = Object.create(null) as Record<string, unknown>;
@@ -69,7 +69,7 @@ function isLifeRecord(value: unknown): value is LifeRecord {
   );
 }
 
-function isStoreEnvelope(value: unknown): value is StoreEnvelope {
+export function isStoreEnvelope(value: unknown): value is StoreEnvelope {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const source = value as Record<string, unknown>;
   const envelope = Object.create(null) as Record<string, unknown>;

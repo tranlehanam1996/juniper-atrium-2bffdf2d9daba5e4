@@ -24,7 +24,7 @@ function isTimestamp(value: string): boolean {
   );
 }
 
-function validateRecord(input: Partial<LifeRecord>, theme: ThemeConfig): LifeRecord {
+export function validateRecord(input: Partial<LifeRecord>, theme: ThemeConfig): LifeRecord {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("Unsupported backup format");
   }
@@ -110,6 +110,9 @@ function validateRecord(input: Partial<LifeRecord>, theme: ThemeConfig): LifeRec
 }
 
 export function importJson(text: string, theme: ThemeConfig): LifeRecord[] {
+  if (typeof text !== "string") {
+    throw new Error("Unsupported backup format");
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text.replace(/^\uFEFF+/, ""));
@@ -147,7 +150,10 @@ export function importJson(text: string, theme: ThemeConfig): LifeRecord[] {
   return records;
 }
 
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
+  if (typeof text !== "string") {
+    throw new Error("Unsupported CSV format");
+  }
   text = text.replace(/^\uFEFF+/, "");
   const rows: string[][] = [];
   let row: string[] = [];
@@ -242,6 +248,9 @@ function parseCsvNumber(value: string): number {
 }
 
 export function importCsv(text: string, theme: ThemeConfig): LifeRecord[] {
+  if (typeof text !== "string") {
+    throw new Error("Unsupported CSV format");
+  }
   const rows = parseCsv(text);
   if (rows.length === 0) return [];
   const header = rows[0].map((value) => value.trim());
@@ -294,7 +303,7 @@ export function importCsv(text: string, theme: ThemeConfig): LifeRecord[] {
   return records;
 }
 
-function csvEscape(value: unknown): string {
+export function csvEscape(value: unknown): string {
   const text = value === undefined || value === null ? "" : String(value);
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
