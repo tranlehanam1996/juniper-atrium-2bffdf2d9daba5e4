@@ -50,4 +50,9 @@ describe('store type guards', () => {
   it('rejects a malformed envelope', () => {
     expect(isStoreEnvelope({ version: 1, records: [item()], savedAt: 'nope' })).toBe(false);
   });
+
+  it('rejects an envelope with duplicate record ids', () => {
+    const envelope = { version: 1, records: [item(), item()], savedAt: '2026-08-01T00:00:00Z' };
+    expect(isStoreEnvelope(envelope)).toBe(false);
+  });
 });

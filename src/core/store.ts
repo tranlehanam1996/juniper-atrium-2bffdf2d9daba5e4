@@ -96,7 +96,10 @@ export function isStoreEnvelope(value: unknown): value is StoreEnvelope {
   if (envelope.version !== 1) return false;
   if (!Array.isArray(envelope.records)) return false;
   if (typeof envelope.savedAt !== "string" || !isTimestamp(envelope.savedAt as string)) return false;
-  return (envelope.records as unknown[]).every(isLifeRecord);
+  const records = envelope.records as unknown[];
+  if (!records.every(isLifeRecord)) return false;
+  const ids = records.map((record) => (record as LifeRecord).id.trim());
+  return new Set(ids).size === ids.length;
 }
 
 export class RecordStore {
