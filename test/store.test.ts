@@ -88,4 +88,12 @@ describe("record store recovery", () => {
     expect(store.all()).toHaveLength(1);
     expect(store.all()[0]?.id).toBe("a");
   });
+
+  it("updates a record when a trimmed id matches an existing record", () => {
+    const store = new RecordStore("key", []);
+    store.upsert(makeRecord({ id: "a", title: "First" }));
+    store.upsert(makeRecord({ id: " a ", title: "Second" }));
+    expect(store.all()).toHaveLength(1);
+    expect(store.all()[0]?.title).toBe("Second");
+  });
 });

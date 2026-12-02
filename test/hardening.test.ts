@@ -24,6 +24,10 @@ describe('hardened import entry points', () => {
     expect(parseCsv('a,b\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
   });
 
+  it('preserves commas inside quoted fields', () => {
+    expect(parseCsv('a,"b,c"')).toEqual([['a', 'b,c']]);
+  });
+
   it('rejects unclosed quotes', () => {
     expect(() => parseCsv('a,"b')).toThrow(/unclosed quote/);
   });

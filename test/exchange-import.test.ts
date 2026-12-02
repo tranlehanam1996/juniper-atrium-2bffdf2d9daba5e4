@@ -78,4 +78,21 @@ describe('CSV import', () => {
     expect(records).toHaveLength(1);
     expect(records[0].title).toBe('"Example"');
   });
+
+  it('rejects duplicate ids during CSV import', () => {
+    const csv = [
+      'id,title,category,dueDate,effort,impact,status,notes,recurrence,pinned',
+      'one,Example,Health,2026-08-20,30,3,planned,,none,true',
+      'one,Other,Health,2026-08-21,10,2,active,note,none,false',
+    ].join('\n');
+    expect(() => importCsv(csv, theme)).toThrow(/duplicate id/);
+  });
+
+  it('rejects an invalid pinned value during CSV import', () => {
+    const csv = [
+      'id,title,category,dueDate,effort,impact,status,notes,recurrence,pinned',
+      'one,Example,Health,2026-08-20,30,3,planned,,none,maybe',
+    ].join('\n');
+    expect(() => importCsv(csv, theme)).toThrow(/pinned/);
+  });
 });
