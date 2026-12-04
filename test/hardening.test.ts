@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importJson, importCsv, parseCsv, csvEscape } from '../src/core/exchange';
+import { importJson, importCsv, parseCsv, csvEscape, validateRecord } from '../src/core/exchange';
 import { isLifeRecord, isStoreEnvelope } from '../src/core/store';
 import { theme } from '../src/theme';
 
@@ -58,5 +58,37 @@ describe('store type guards', () => {
   it('rejects an envelope with duplicate record ids', () => {
     const envelope = { version: 1, records: [item(), item()], savedAt: '2026-08-01T00:00:00Z' };
     expect(isStoreEnvelope(envelope)).toBe(false);
+  });
+});
+
+describe('prototype safety', () => {
+  it('rejects records with a non-plain prototype in type guards', () => {
+    const record = Object.create(Object.create(null)) as Record<string, unknown>;
+    Object.assign(record, item());
+    expect(isLifeRecord(record)).toBe(false);
+  });
+
+  it('accepts records with a null prototype in type guards', () => {
+    const record = Object.create(null) as Record<string, unknown>;
+    Object.assign(record, item());
+    expect(isLifeRecord(record)).toBe(true);
+  });
+
+  it('rejects non-plain prototypes during record validation', () => {
+    const record = Object.create(Object.create(null)) as Record<string, unknown>;
+    Object.assign(record, item());
+    expect(() => validateRecord(record as unknown as Parameters<typeof validateRecord>[0], theme)).toThrow(/Unsupported backup format/);
+  });
+
+  it('rejects non-plain prototypes in store envelopes', () => {
+    const envelope = Object.create(Object.create(null)) as Record<string, unknown>;
+    Object.assign(envelope, { version: 1, records: [item()], savedAt: '2026-08-01T00:00:00Z' });
+    expect(isStoreEnvelope(envelope)).toBe(false);
+  });
+
+  it('accepts null-prototype store envelopes', () => {
+    const envelope = Object.create(null) as Record<string, unknown>;
+    Object.assign(envelope, { version: 1, records: [item()], savedAt: '2026-08-01T00:00:00Z' });
+    expect(isStoreEnvelope(envelope)).toBe(true);
   });
 });

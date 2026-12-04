@@ -50,6 +50,8 @@ function cloneLifeRecord(record: LifeRecord): LifeRecord {
 
 export function isLifeRecord(value: unknown): value is LifeRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value as object);
+  if (prototype !== Object.prototype && prototype !== null) return false;
   const source = value as Record<string, unknown>;
   const record = Object.create(null) as Record<string, unknown>;
   for (const key of Object.keys(source)) {
@@ -88,6 +90,8 @@ export function isLifeRecord(value: unknown): value is LifeRecord {
 
 export function isStoreEnvelope(value: unknown): value is StoreEnvelope {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value as object);
+  if (prototype !== Object.prototype && prototype !== null) return false;
   const source = value as Record<string, unknown>;
   const envelope = Object.create(null) as Record<string, unknown>;
   for (const key of Object.keys(source)) {
@@ -193,6 +197,15 @@ export class RecordStore {
       return normalizedFallback;
     }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      try {
+        localStorage.removeItem(this.key);
+      } catch {
+        // Ignore storage cleanup failures.
+      }
+      return normalizedFallback;
+    }
+    const parsedPrototype = Object.getPrototypeOf(parsed as object);
+    if (parsedPrototype !== Object.prototype && parsedPrototype !== null) {
       try {
         localStorage.removeItem(this.key);
       } catch {
