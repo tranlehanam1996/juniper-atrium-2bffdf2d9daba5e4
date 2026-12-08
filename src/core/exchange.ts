@@ -1,98 +1,339 @@
-import { describe, expect, it } from 'vitest';
-import { importJson, importCsv, parseCsv, csvEscape, validateRecord } from '../src/core/exchange';
-import { isLifeRecord, isStoreEnvelope } from '../src/core/store';
-import { theme } from '../src/theme';
+import type { ItemStatus, LifeRecord, RecurrenceType, ThemeConfig } from "../types";
 
-const item = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: 'one', title: 'Example', category: theme.categories[0], dueDate: '2026-08-20', effort: 30,
-  impact: 3, status: 'planned', notes: '', createdAt: '2026-08-01T00:00:00Z',
-  updatedAt: '2026-08-01T00:00:00Z', ...overrides,
-});
+const MAX_ID_LENGTH = 128;
+const RECURRENCE_VALUES: readonly RecurrenceType[] = ["none", "daily", "weekly", "monthly"];
+const STATUS_VALUES: readonly ItemStatus[] = ["planned", "active", "done"];
 
-const backup = (record: unknown): string => JSON.stringify({ schema: 1, records: [record] });
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value as object);
+  return prototype === Object.prototype || prototype === null;
+}
 
-describe('hardened import entry points', () => {
-  it('rejects non-string JSON input', () => {
-    expect(() => importJson(42 as unknown as string, theme)).toThrow(/Unsupported backup format/);
-  });
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
 
-  it('rejects non-string CSV input', () => {
-    expect(() => importCsv(null as unknown as string, theme)).toThrow(/Unsupported CSV format/);
-  });
+function isCalendarDay(value: string): boolean {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
 
-  it('exposes parseCsv for direct boundary testing', () => {
-    expect(parseCsv('a,b\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
-  });
+function isTimestamp(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
+  if (!match) return false;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return false;
+  const date = new Date(parsed);
+  const [, year, month, day, hour, minute, second] = match;
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() + 1 === Number(month) &&
+    date.getUTCDate() === Number(day) &&
+    date.getUTCHours() === Number(hour) &&
+    date.getUTCMinutes() === Number(minute) &&
+    date.getUTCSeconds() === Number(second)
+  );
+}
 
-  it('strips a leading BOM from CSV input', () => {
-    expect(parseCsv('\uFEFFa,b\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
-  });
+export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
+  if (typeof input === "object" && input !== null && !Array.isArray(input)) {
+    const prototype = Object.getPrototypeOf(input as object);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new Error("Unsupported backup format");
+    }
+  }
+  if (!isPlainObject(input)) return ["Unsupported backup format"];
 
-  it('preserves commas inside quoted fields', () => {
-    expect(parseCsv('a,"b,c"')).toEqual([['a', 'b,c']]);
-  });
+  const record = input as Partial<LifeRecord>;
+  const errors: string[] = [];
 
-  it('rejects unclosed quotes', () => {
-    expect(() => parseCsv('a,"b')).toThrow(/unclosed quote/);
-  });
+  if (typeof record.id !== "string" || !record.id.trim()) {
+    errors.push("id is required.");
+  } else if (record.id.trim().length > MAX_ID_LENGTH) {
+    errors.push("id is too long.");
+  }
+  if (typeof record.title !== "string" || !record.title.trim()) {
+    errors.push(`${theme.itemLabel} needs a title.`);
+  }
+  if (typeof record.category !== "string" || !theme.categories.includes(record.category)) {
+    errors.push("Choose a valid category.");
+  }
+  if (
+    typeof record.dueDate !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(record.dueDate) ||
+    !isCalendarDay(record.dueDate)
+  ) {
+    errors.push("Choose a valid date.");
+  }
+  if (
+    typeof record.effort !== "number" ||
+    !Number.isFinite(record.effort) ||
+    record.effort < 1 ||
+    record.effort > 480
+  ) {
+    errors.push("Effort must be between 1 and 480 minutes.");
+  }
+  if (
+    typeof record.impact !== "number" ||
+    !Number.isInteger(record.impact) ||
+    record.impact < 1 ||
+    record.impact > 5
+  ) {
+    errors.push("Impact must be between 1 and 5.");
+  }
+  if (typeof record.status !== "string" || !STATUS_VALUES.includes(record.status as ItemStatus)) {
+    errors.push("Choose a valid status.");
+  }
+  if (typeof record.notes !== "string") {
+    errors.push("Notes must be text.");
+  }
+  if (typeof record.createdAt !== "string" || !isTimestamp(record.createdAt)) {
+    errors.push("createdAt must be a valid timestamp.");
+  }
+  if (typeof record.updatedAt !== "string" || !isTimestamp(record.updatedAt)) {
+    errors.push("updatedAt must be a valid timestamp.");
+  }
+  if (record.pinned !== undefined && typeof record.pinned !== "boolean") {
+    errors.push("pinned must be a boolean.");
+  }
+  if (
+    record.recurrence !== undefined &&
+    !RECURRENCE_VALUES.includes(record.recurrence as RecurrenceType)
+  ) {
+    errors.push("recurrence must be a valid recurrence value.");
+  }
 
-  it('escapes quotes in CSV output', () => {
-    expect(csvEscape('a"b')).toBe('"a""b"');
-  });
-});
+  return errors;
+}
 
-describe('store type guards', () => {
-  it('accepts a valid record', () => {
-    expect(isLifeRecord(item())).toBe(true);
-  });
+export function parseCsv(input: unknown): string[][] {
+  if (typeof input !== "string") throw new Error("Unsupported CSV format");
+  const text = input.replace(/^\uFEFF+/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  let fieldStarted = false;
+  let i = 0;
 
-  it('rejects an invalid record', () => {
-    expect(isLifeRecord(item({ impact: 9 }))).toBe(false);
-  });
+  while (i < text.length) {
+    const char = text[i];
 
-  it('validates a store envelope', () => {
-    const envelope = { version: 1, records: [item()], savedAt: '2026-08-01T00:00:00Z' };
-    expect(isStoreEnvelope(envelope)).toBe(true);
-  });
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = false;
+        i += 1;
+        continue;
+      }
+      field += char;
+      i += 1;
+      continue;
+    }
 
-  it('rejects a malformed envelope', () => {
-    expect(isStoreEnvelope({ version: 1, records: [item()], savedAt: 'nope' })).toBe(false);
-  });
+    if (char === '"') {
+      if (field === "" && !fieldStarted) {
+        inQuotes = true;
+        fieldStarted = true;
+        i += 1;
+        continue;
+      }
+      field += char;
+      fieldStarted = true;
+      i += 1;
+      continue;
+    }
 
-  it('rejects an envelope with duplicate record ids', () => {
-    const envelope = { version: 1, records: [item(), item()], savedAt: '2026-08-01T00:00:00Z' };
-    expect(isStoreEnvelope(envelope)).toBe(false);
-  });
-});
+    if (char === ",") {
+      row.push(field);
+      field = "";
+      fieldStarted = false;
+      i += 1;
+      continue;
+    }
 
-describe('prototype safety', () => {
-  it('rejects records with a non-plain prototype in type guards', () => {
-    const record = Object.create(Object.create(null)) as Record<string, unknown>;
-    Object.assign(record, item());
-    expect(isLifeRecord(record)).toBe(false);
-  });
+    if (char === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      fieldStarted = false;
+      i += 1;
+      continue;
+    }
 
-  it('accepts records with a null prototype in type guards', () => {
-    const record = Object.create(null) as Record<string, unknown>;
-    Object.assign(record, item());
-    expect(isLifeRecord(record)).toBe(true);
-  });
+    if (char === "\r") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      fieldStarted = false;
+      if (text[i + 1] === "\n") i += 2;
+      else i += 1;
+      continue;
+    }
 
-  it('rejects non-plain prototypes during record validation', () => {
-    const record = Object.create(Object.create(null)) as Record<string, unknown>;
-    Object.assign(record, item());
-    expect(() => validateRecord(record as unknown as Parameters<typeof validateRecord>[0], theme)).toThrow(/Unsupported backup format/);
-  });
+    field += char;
+    fieldStarted = true;
+    i += 1;
+  }
 
-  it('rejects non-plain prototypes in store envelopes', () => {
-    const envelope = Object.create(Object.create(null)) as Record<string, unknown>;
-    Object.assign(envelope, { version: 1, records: [item()], savedAt: '2026-08-01T00:00:00Z' });
-    expect(isStoreEnvelope(envelope)).toBe(false);
-  });
+  if (inQuotes) throw new Error("unclosed quote");
+  if (field !== "" || fieldStarted || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
 
-  it('accepts null-prototype store envelopes', () => {
-    const envelope = Object.create(null) as Record<string, unknown>;
-    Object.assign(envelope, { version: 1, records: [item()], savedAt: '2026-08-01T00:00:00Z' });
-    expect(isStoreEnvelope(envelope)).toBe(true);
-  });
-});
+  return rows;
+}
+
+export function csvEscape(value: unknown): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
+  if (typeof input !== "string") throw new Error("Unsupported backup format");
+  const text = input.replace(/^\uFEFF+/, "");
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Unsupported backup format");
+  }
+
+  if (!isPlainObject(parsed)) throw new Error("Unsupported backup format");
+  const document = parsed as Record<string, unknown>;
+  if (document.schema !== 1) throw new Error("Unsupported backup format");
+  if (!Array.isArray(document.records)) throw new Error("Unsupported backup format");
+
+  const seen = new Set<string>();
+  const records: LifeRecord[] = [];
+
+  for (const entry of document.records) {
+    const errors = validateRecord(entry, theme);
+    if (errors.length > 0) throw new Error(errors.join(" "));
+    if (!isPlainObject(entry)) throw new Error("Unsupported backup format");
+    const source = entry as Record<string, unknown>;
+    const normalized: LifeRecord = {
+      id: String(source.id).trim(),
+      title: source.title as string,
+      category: source.category as string,
+      dueDate: source.dueDate as string,
+      effort: source.effort as number,
+      impact: source.impact as number,
+      status: source.status as ItemStatus,
+      notes: source.notes as string,
+      createdAt: source.createdAt as string,
+      updatedAt: source.updatedAt as string,
+      pinned: source.pinned as boolean | undefined,
+      recurrence: source.recurrence as RecurrenceType | undefined,
+    };
+    if (seen.has(normalized.id)) throw new Error("duplicate id");
+    seen.add(normalized.id);
+    records.push(normalized);
+  }
+
+  return records;
+}
+
+export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
+  if (typeof input !== "string") throw new Error("Unsupported CSV format");
+  const rows = parseCsv(input);
+  if (rows.length === 0) throw new Error("Unsupported CSV format");
+
+  const header = rows[0].map((value) => value.trim());
+  const indexOf = (name: string): number => header.indexOf(name);
+  const required = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned"];
+  if (required.some((name) => indexOf(name) < 0)) throw new Error("Unsupported CSV format");
+
+  const get = (row: string[], name: string): string => {
+    const index = indexOf(name);
+    if (index < 0 || index >= row.length) return "";
+    return row[index];
+  };
+
+  const seen = new Set<string>();
+  const records: LifeRecord[] = [];
+
+  for (const row of rows.slice(1)) {
+    if (row.every((cell) => cell.trim() === "")) continue;
+
+    const recurrenceRaw = get(row, "recurrence").trim();
+    const pinnedRaw = get(row, "pinned").trim();
+    let pinned: boolean | undefined;
+    if (pinnedRaw === "") pinned = undefined;
+    else if (pinnedRaw === "true") pinned = true;
+    else if (pinnedRaw === "false") pinned = false;
+    else throw new Error("pinned must be a boolean");
+
+    const recurrence = recurrenceRaw === "" ? undefined : (recurrenceRaw as RecurrenceType);
+    const record = {
+      id: get(row, "id").trim(),
+      title: get(row, "title").trim(),
+      category: get(row, "category").trim(),
+      dueDate: get(row, "dueDate").trim(),
+      effort: Number(get(row, "effort").trim()),
+      impact: Number(get(row, "impact").trim()),
+      status: get(row, "status").trim(),
+      notes: get(row, "notes").trim(),
+      createdAt: get(row, "createdAt").trim() || new Date().toISOString(),
+      updatedAt: get(row, "updatedAt").trim() || new Date().toISOString(),
+      pinned,
+      recurrence,
+    };
+
+    const errors = validateRecord(record, theme);
+    if (errors.length > 0) throw new Error(errors.join(" "));
+
+    const normalized: LifeRecord = {
+      id: record.id,
+      title: record.title,
+      category: record.category,
+      dueDate: record.dueDate,
+      effort: record.effort,
+      impact: record.impact,
+      status: record.status as ItemStatus,
+      notes: record.notes,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      pinned: record.pinned,
+      recurrence: record.recurrence,
+    };
+    if (seen.has(normalized.id)) throw new Error("duplicate id");
+    seen.add(normalized.id);
+    records.push(normalized);
+  }
+
+  return records;
+}
+
+export function exportCsv(records: readonly LifeRecord[]): string {
+  const header = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned"];
+  const rows = records.map((record) =>
+    [
+      csvEscape(record.id),
+      csvEscape(record.title),
+      csvEscape(record.category),
+      csvEscape(record.dueDate),
+      csvEscape(record.effort),
+      csvEscape(record.impact),
+      csvEscape(record.status),
+      csvEscape(record.notes),
+      csvEscape(record.recurrence ?? ""),
+      csvEscape(record.pinned === undefined ? "" : record.pinned),
+    ].join(",")
+  );
+  return [header.join(","), ...rows].join("\n");
+}
+
+export function exportJson(records: readonly LifeRecord[]): string {
+  return JSON.stringify({ schema: 1, records }, null, 2);
+}
