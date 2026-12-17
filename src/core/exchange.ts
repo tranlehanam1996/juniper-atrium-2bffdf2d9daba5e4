@@ -250,6 +250,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
   if (rows.length === 0) throw new Error("Unsupported CSV format");
 
   const header = rows[0].map((value) => value.trim());
+  if (header.length !== new Set(header).size) throw new Error("Unsupported CSV format");
   const indexOf = (name: string): number => header.indexOf(name);
   const required = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned"];
   if (required.some((name) => indexOf(name) < 0)) throw new Error("Unsupported CSV format");

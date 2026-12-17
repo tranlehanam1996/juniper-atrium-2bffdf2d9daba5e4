@@ -20,6 +20,14 @@ describe('hardened import entry points', () => {
     expect(() => importCsv(null as unknown as string, theme)).toThrow(/Unsupported CSV format/);
   });
 
+  it('rejects CSV input with duplicate headers', () => {
+    const csv = [
+      'id,title,category,dueDate,effort,impact,status,notes,recurrence,pinned,id',
+      'one,Example,Health,2026-08-20,30,3,planned,,none,true,extra',
+    ].join('\n');
+    expect(() => importCsv(csv, theme)).toThrow(/Unsupported CSV format/);
+  });
+
   it('exposes parseCsv for direct boundary testing', () => {
     expect(parseCsv('a,b\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
   });
