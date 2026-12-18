@@ -45,7 +45,12 @@ export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
   }
   if (!isPlainObject(input)) return ["Unsupported backup format"];
 
-  const record = input as Partial<LifeRecord>;
+  const sourceObject = input as Record<string, unknown>;
+  const record = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(sourceObject)) {
+    record[key] = sourceObject[key];
+  }
+
   const errors: string[] = [];
 
   if (typeof record.id !== "string" || !record.id.trim()) {
@@ -210,7 +215,11 @@ export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
   }
 
   if (!isPlainObject(parsed)) throw new Error("Unsupported backup format");
-  const document = parsed as Record<string, unknown>;
+  const parsedObject = parsed as Record<string, unknown>;
+  const document = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(parsedObject)) {
+    document[key] = parsedObject[key];
+  }
   if (document.schema !== 1) throw new Error("Unsupported backup format");
   if (!Array.isArray(document.records)) throw new Error("Unsupported backup format");
 
@@ -221,7 +230,11 @@ export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
     const errors = validateRecord(entry, theme);
     if (errors.length > 0) throw new Error(errors.join(" "));
     if (!isPlainObject(entry)) throw new Error("Unsupported backup format");
-    const source = entry as Record<string, unknown>;
+    const sourceObject = entry as Record<string, unknown>;
+    const source = Object.create(null) as Record<string, unknown>;
+    for (const key of Object.keys(sourceObject)) {
+      source[key] = sourceObject[key];
+    }
     const normalized: LifeRecord = {
       id: String(source.id).trim(),
       title: source.title as string,
