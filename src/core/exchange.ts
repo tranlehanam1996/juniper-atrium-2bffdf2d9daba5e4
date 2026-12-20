@@ -349,5 +349,19 @@ export function exportCsv(records: readonly LifeRecord[]): string {
 }
 
 export function exportJson(records: readonly LifeRecord[]): string {
-  return JSON.stringify({ schema: 1, records }, null, 2);
+  const sanitized = records.map((record) => ({
+    id: record.id,
+    title: record.title,
+    category: record.category,
+    dueDate: record.dueDate,
+    effort: record.effort,
+    impact: record.impact,
+    status: record.status,
+    notes: record.notes,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    pinned: record.pinned,
+    recurrence: record.recurrence,
+  }));
+  return JSON.stringify({ schema: 1, records: sanitized }, null, 2);
 }
