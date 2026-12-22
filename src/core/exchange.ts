@@ -279,6 +279,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
 
   for (const row of rows.slice(1)) {
     if (row.every((cell) => cell.trim() === "")) continue;
+    if (row.length > header.length) throw new Error("Unsupported CSV format");
 
     const recurrenceRaw = get(row, "recurrence").trim();
     const pinnedRaw = get(row, "pinned").trim();
