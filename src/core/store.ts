@@ -4,6 +4,21 @@ interface StoreEnvelope { version: 1; records: LifeRecord[]; savedAt: string }
 type Listener = (records: readonly LifeRecord[]) => void;
 
 const MAX_ID_LENGTH = 128;
+const LIFE_RECORD_FIELDS = new Set([
+  "id",
+  "title",
+  "category",
+  "dueDate",
+  "effort",
+  "impact",
+  "status",
+  "notes",
+  "createdAt",
+  "updatedAt",
+  "pinned",
+  "recurrence",
+]);
+const STORE_ENVELOPE_FIELDS = new Set(["version", "records", "savedAt"]);
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -57,6 +72,9 @@ export function isLifeRecord(value: unknown): value is LifeRecord {
   for (const key of Object.keys(source)) {
     record[key] = source[key];
   }
+  for (const key of Object.keys(source)) {
+    if (!LIFE_RECORD_FIELDS.has(key)) return false;
+  }
   return (
     isNonEmptyString(record.id) &&
     (record.id as string).trim().length <= MAX_ID_LENGTH &&
@@ -96,6 +114,9 @@ export function isStoreEnvelope(value: unknown): value is StoreEnvelope {
   const envelope = Object.create(null) as Record<string, unknown>;
   for (const key of Object.keys(source)) {
     envelope[key] = source[key];
+  }
+  for (const key of Object.keys(source)) {
+    if (!STORE_ENVELOPE_FIELDS.has(key)) return false;
   }
   if (envelope.version !== 1) return false;
   if (!Array.isArray(envelope.records)) return false;

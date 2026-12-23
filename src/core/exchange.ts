@@ -3,6 +3,20 @@ import type { ItemStatus, LifeRecord, RecurrenceType, ThemeConfig } from "../typ
 const MAX_ID_LENGTH = 128;
 const RECURRENCE_VALUES: readonly RecurrenceType[] = ["none", "daily", "weekly", "monthly"];
 const STATUS_VALUES: readonly ItemStatus[] = ["planned", "active", "done"];
+const RECORD_FIELDS = new Set([
+  "id",
+  "title",
+  "category",
+  "dueDate",
+  "effort",
+  "impact",
+  "status",
+  "notes",
+  "createdAt",
+  "updatedAt",
+  "pinned",
+  "recurrence",
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -49,6 +63,10 @@ export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
   const record = Object.create(null) as Record<string, unknown>;
   for (const key of Object.keys(sourceObject)) {
     record[key] = sourceObject[key];
+  }
+
+  for (const key of Object.keys(sourceObject)) {
+    if (!RECORD_FIELDS.has(key)) throw new Error("Unsupported backup format");
   }
 
   const errors: string[] = [];
