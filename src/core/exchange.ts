@@ -17,6 +17,21 @@ const RECORD_FIELDS = new Set([
   "pinned",
   "recurrence",
 ]);
+const DOCUMENT_FIELDS = new Set(["schema", "records"]);
+const CSV_FIELDS = new Set([
+  "id",
+  "title",
+  "category",
+  "dueDate",
+  "effort",
+  "impact",
+  "status",
+  "notes",
+  "recurrence",
+  "pinned",
+  "createdAt",
+  "updatedAt",
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -238,6 +253,9 @@ export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
   for (const key of Object.keys(parsedObject)) {
     document[key] = parsedObject[key];
   }
+  for (const key of Object.keys(parsedObject)) {
+    if (!DOCUMENT_FIELDS.has(key)) throw new Error("Unsupported backup format");
+  }
   if (document.schema !== 1) throw new Error("Unsupported backup format");
   if (!Array.isArray(document.records)) throw new Error("Unsupported backup format");
 
@@ -282,6 +300,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
 
   const header = rows[0].map((value) => value.trim());
   if (header.length !== new Set(header).size) throw new Error("Unsupported CSV format");
+  if (header.some((name) => !CSV_FIELDS.has(name))) throw new Error("Unsupported CSV format");
   const indexOf = (name: string): number => header.indexOf(name);
   const required = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned"];
   if (required.some((name) => indexOf(name) < 0)) throw new Error("Unsupported CSV format");
