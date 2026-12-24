@@ -293,6 +293,59 @@ export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
   return records;
 }
 
+export function importJsonLines(input: unknown, theme: ThemeConfig): LifeRecord[] {
+  if (typeof input !== "string") throw new Error("Unsupported backup format");
+  const text = input.replace(/^\uFEFF+/, "");
+  const lines = text.split(/\r\n|\r|\n/);
+  const seen = new Set<string>();
+  const records: LifeRecord[] = [];
+
+  for (const rawLine of lines) {
+    if (rawLine.trim() === "") continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawLine);
+    } catch {
+      throw new Error("Unsupported backup format");
+    }
+
+    const errors = validateRecord(parsed, theme);
+    if (errors.length > 0) throw new Error(errors.join(" "));
+    if (!isPlainObject(parsed)) throw new Error("Unsupported backup format");
+
+    const sourceObject = parsed as Record<string, unknown>;
+    const source = Object.create(null) as Record<string, unknown>;
+    for (const key of Object.keys(sourceObject)) {
+      source[key] = sourceObject[key];
+    }
+    for (const key of Object.keys(sourceObject)) {
+      if (!RECORD_FIELDS.has(key)) throw new Error("Unsupported backup format");
+    }
+
+    const normalized: LifeRecord = {
+      id: String(source.id).trim(),
+      title: source.title as string,
+      category: source.category as string,
+      dueDate: source.dueDate as string,
+      effort: source.effort as number,
+      impact: source.impact as number,
+      status: source.status as ItemStatus,
+      notes: source.notes as string,
+      createdAt: source.createdAt as string,
+      updatedAt: source.updatedAt as string,
+      pinned: source.pinned as boolean | undefined,
+      recurrence: source.recurrence as RecurrenceType | undefined,
+    };
+    if (seen.has(normalized.id)) throw new Error("duplicate id");
+    seen.add(normalized.id);
+    records.push(normalized);
+  }
+
+  if (records.length === 0) throw new Error("Unsupported backup format");
+  return records;
+}
+
 export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
   if (typeof input !== "string") throw new Error("Unsupported CSV format");
   const rows = parseCsv(input);
@@ -402,6 +455,24 @@ export function exportJson(records: readonly LifeRecord[]): string {
     recurrence: record.recurrence,
   }));
   return JSON.stringify({ schema: 1, records: sanitized }, null, 2);
+}
+
+export function exportJsonLines(records: readonly LifeRecord[]): string {
+  const sanitized = records.map((record) => ({
+    id: record.id,
+    title: record.title,
+    category: record.category,
+    dueDate: record.dueDate,
+    effort: record.effort,
+    impact: record.impact,
+    status: record.status,
+    notes: record.notes,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    pinned: record.pinned,
+    recurrence: record.recurrence,
+  }));
+  return sanitized.map((record) => JSON.stringify(record)).join("\n");
 }
 
 export function download(filename: string, content: string, type: string): void {
