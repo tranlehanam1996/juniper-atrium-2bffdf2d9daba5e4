@@ -156,7 +156,7 @@ export function parseCsv(input: unknown): string[][] {
   let i = 0;
 
   while (i < text.length) {
-    const char = text[i];
+    const char = text[i]!;
 
     if (inQuotes) {
       if (char === '"') {
@@ -351,7 +351,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
   const rows = parseCsv(input);
   if (rows.length === 0) throw new Error("Unsupported CSV format");
 
-  const header = rows[0].map((value) => value.trim());
+  const header = rows[0]!.map((value) => value.trim());
   if (header.length !== new Set(header).size) throw new Error("Unsupported CSV format");
   if (header.some((name) => !CSV_FIELDS.has(name))) throw new Error("Unsupported CSV format");
   const indexOf = (name: string): number => header.indexOf(name);
@@ -361,7 +361,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
   const get = (row: string[], name: string): string => {
     const index = indexOf(name);
     if (index < 0 || index >= row.length) return "";
-    return row[index];
+    return row[index]!;
   };
 
   const seen = new Set<string>();
