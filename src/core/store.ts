@@ -174,6 +174,11 @@ export class RecordStore {
     this.commit();
   }
 
+  clear(): void {
+    this.records = [];
+    this.commit();
+  }
+
   replace(records: readonly LifeRecord[]): void {
     if (!Array.isArray(records)) return;
     const normalized = records

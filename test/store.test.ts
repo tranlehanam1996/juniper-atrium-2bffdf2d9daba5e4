@@ -96,4 +96,11 @@ describe("record store recovery", () => {
     expect(store.all()).toHaveLength(1);
     expect(store.all()[0]?.title).toBe("Second");
   });
+
+  it("clears all records and persists an empty envelope", () => {
+    const store = new RecordStore("key", [makeRecord(), makeRecord({ id: "two" })]);
+    store.clear();
+    expect(store.all()).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem("key") ?? "{}").records).toHaveLength(0);
+  });
 });
