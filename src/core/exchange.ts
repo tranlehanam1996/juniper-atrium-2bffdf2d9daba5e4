@@ -236,6 +236,17 @@ export function csvEscape(value: unknown): string {
   return text;
 }
 
+function trimStringFields(value: unknown): unknown {
+  if (!isPlainObject(value)) return value;
+  const source = value as Record<string, unknown>;
+  const trimmed = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(source)) {
+    const fieldValue = source[key];
+    trimmed[key] = typeof fieldValue === "string" ? fieldValue.trim() : fieldValue;
+  }
+  return trimmed;
+}
+
 export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
   if (typeof input !== "string") throw new Error("Unsupported backup format");
   const text = input.replace(/^\uFEFF+/, "");
@@ -263,10 +274,11 @@ export function importJson(input: unknown, theme: ThemeConfig): LifeRecord[] {
   const records: LifeRecord[] = [];
 
   for (const entry of document.records) {
-    const errors = validateRecord(entry, theme);
+    const trimmedEntry = trimStringFields(entry);
+    const errors = validateRecord(trimmedEntry, theme);
     if (errors.length > 0) throw new Error(errors.join(" "));
-    if (!isPlainObject(entry)) throw new Error("Unsupported backup format");
-    const sourceObject = entry as Record<string, unknown>;
+    if (!isPlainObject(trimmedEntry)) throw new Error("Unsupported backup format");
+    const sourceObject = trimmedEntry as Record<string, unknown>;
     const source = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(sourceObject)) {
       source[key] = sourceObject[key];
@@ -310,11 +322,12 @@ export function importJsonLines(input: unknown, theme: ThemeConfig): LifeRecord[
       throw new Error("Unsupported backup format");
     }
 
-    const errors = validateRecord(parsed, theme);
+    const trimmedParsed = trimStringFields(parsed);
+    const errors = validateRecord(trimmedParsed, theme);
     if (errors.length > 0) throw new Error(errors.join(" "));
-    if (!isPlainObject(parsed)) throw new Error("Unsupported backup format");
+    if (!isPlainObject(trimmedParsed)) throw new Error("Unsupported backup format");
 
-    const sourceObject = parsed as Record<string, unknown>;
+    const sourceObject = trimmedParsed as Record<string, unknown>;
     const source = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(sourceObject)) {
       source[key] = sourceObject[key];
