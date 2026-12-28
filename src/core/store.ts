@@ -1,4 +1,4 @@
-import type { LifeRecord } from "../types";
+import type { ItemStatus, LifeRecord, RecurrenceType } from "../types";
 
 interface StoreEnvelope { version: 1; records: LifeRecord[]; savedAt: string }
 type Listener = (records: readonly LifeRecord[]) => void;
@@ -49,17 +49,18 @@ function isTimestamp(value: string): boolean {
 function cloneLifeRecord(record: LifeRecord): LifeRecord {
   return {
     id: record.id.trim(),
-    title: record.title,
-    category: record.category,
-    dueDate: record.dueDate,
+    title: record.title.trim(),
+    category: record.category.trim(),
+    dueDate: record.dueDate.trim(),
     effort: record.effort,
     impact: record.impact,
-    status: record.status,
-    notes: record.notes,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
+    status: record.status.trim() as ItemStatus,
+    notes: record.notes.trim(),
+    createdAt: record.createdAt.trim(),
+    updatedAt: record.updatedAt.trim(),
     pinned: record.pinned,
-    recurrence: record.recurrence,
+    recurrence:
+      record.recurrence === undefined ? undefined : (record.recurrence.trim() as RecurrenceType),
   };
 }
 

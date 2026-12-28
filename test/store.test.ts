@@ -60,6 +60,23 @@ describe("record store recovery", () => {
     expect(store.all()[0]?.id).toBe("one");
   });
 
+  it("trims all string fields during recovery", () => {
+    const record = makeRecord({
+      id: "  one  ",
+      title: "  Example  ",
+      category: "  Health  ",
+      notes: "  note  ",
+    });
+    localStorage.setItem("key", JSON.stringify({ version: 1, records: [record], savedAt: "2026-08-01T00:00:00Z" }));
+    const store = new RecordStore("key", []);
+    expect(store.all()[0]).toMatchObject({
+      id: "one",
+      title: "Example",
+      category: "Health",
+      notes: "note",
+    });
+  });
+
   it("rejects an envelope whose records contain a non-object entry", () => {
     localStorage.setItem("key", JSON.stringify({ version: 1, records: [null], savedAt: "2026-08-01T00:00:00Z" }));
     const store = new RecordStore("key", []);
