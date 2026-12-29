@@ -434,7 +434,7 @@ export function importCsv(input: unknown, theme: ThemeConfig): LifeRecord[] {
 }
 
 export function exportCsv(records: readonly LifeRecord[]): string {
-  const header = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned"];
+  const header = ["id", "title", "category", "dueDate", "effort", "impact", "status", "notes", "recurrence", "pinned", "createdAt", "updatedAt"];
   const rows = records.map((record) =>
     [
       csvEscape(record.id),
@@ -447,6 +447,8 @@ export function exportCsv(records: readonly LifeRecord[]): string {
       csvEscape(record.notes),
       csvEscape(record.recurrence ?? ""),
       csvEscape(record.pinned === undefined ? "" : record.pinned),
+      csvEscape(record.createdAt),
+      csvEscape(record.updatedAt),
     ].join(",")
   );
   return [header.join(","), ...rows].join("\n");
