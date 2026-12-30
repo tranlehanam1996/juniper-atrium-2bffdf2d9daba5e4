@@ -82,8 +82,8 @@ export function isLifeRecord(value: unknown): value is LifeRecord {
     isNonEmptyString(record.title) &&
     isNonEmptyString(record.category) &&
     typeof record.dueDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(record.dueDate as string) &&
-    isCalendarDay(record.dueDate as string) &&
+    /^\d{4}-\d{2}-\d{2}$/.test((record.dueDate as string).trim()) &&
+    isCalendarDay((record.dueDate as string).trim()) &&
     typeof record.effort === "number" &&
     Number.isFinite(record.effort as number) &&
     (record.effort as number) >= 1 &&
@@ -92,18 +92,17 @@ export function isLifeRecord(value: unknown): value is LifeRecord {
     Number.isInteger(record.impact as number) &&
     (record.impact as number) >= 1 &&
     (record.impact as number) <= 5 &&
-    (record.status === "planned" || record.status === "active" || record.status === "done") &&
+    typeof record.status === "string" &&
+    ["planned", "active", "done"].includes((record.status as string).trim()) &&
     typeof record.notes === "string" &&
     typeof record.createdAt === "string" &&
-    isTimestamp(record.createdAt as string) &&
+    isTimestamp((record.createdAt as string).trim()) &&
     typeof record.updatedAt === "string" &&
-    isTimestamp(record.updatedAt as string) &&
+    isTimestamp((record.updatedAt as string).trim()) &&
     (record.pinned === undefined || typeof record.pinned === "boolean") &&
     (record.recurrence === undefined ||
-      record.recurrence === "none" ||
-      record.recurrence === "daily" ||
-      record.recurrence === "weekly" ||
-      record.recurrence === "monthly")
+      (typeof record.recurrence === "string" &&
+        ["none", "daily", "weekly", "monthly"].includes((record.recurrence as string).trim())))
   );
 }
 
