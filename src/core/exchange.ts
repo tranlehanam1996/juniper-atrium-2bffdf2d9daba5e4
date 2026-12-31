@@ -77,7 +77,8 @@ export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
   const sourceObject = input as Record<string, unknown>;
   const record = Object.create(null) as Record<string, unknown>;
   for (const key of Object.keys(sourceObject)) {
-    record[key] = sourceObject[key];
+    const value = sourceObject[key];
+    record[key] = typeof value === "string" ? value.trim() : value;
   }
 
   for (const key of Object.keys(sourceObject)) {
@@ -86,12 +87,12 @@ export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
 
   const errors: string[] = [];
 
-  if (typeof record.id !== "string" || !record.id.trim()) {
+  if (typeof record.id !== "string" || !record.id) {
     errors.push("id is required.");
-  } else if (record.id.trim().length > MAX_ID_LENGTH) {
+  } else if (record.id.length > MAX_ID_LENGTH) {
     errors.push("id is too long.");
   }
-  if (typeof record.title !== "string" || !record.title.trim()) {
+  if (typeof record.title !== "string" || !record.title) {
     errors.push(`${theme.itemLabel} needs a title.`);
   }
   if (typeof record.category !== "string" || !theme.categories.includes(record.category)) {
@@ -137,7 +138,8 @@ export function validateRecord(input: unknown, theme: ThemeConfig): string[] {
   }
   if (
     record.recurrence !== undefined &&
-    !RECURRENCE_VALUES.includes(record.recurrence as RecurrenceType)
+    (typeof record.recurrence !== "string" ||
+      !RECURRENCE_VALUES.includes(record.recurrence as RecurrenceType))
   ) {
     errors.push("recurrence must be a valid recurrence value.");
   }
