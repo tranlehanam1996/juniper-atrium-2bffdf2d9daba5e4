@@ -44,14 +44,16 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isCalendarDay(value: string): boolean {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  const text = value.trim();
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
 }
 
 function isTimestamp(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
+  const text = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(text);
   if (!match) return false;
-  const parsed = Date.parse(value);
+  const parsed = Date.parse(text);
   if (!Number.isFinite(parsed)) return false;
   const date = new Date(parsed);
   const [, year, month, day, hour, minute, second] = match;
